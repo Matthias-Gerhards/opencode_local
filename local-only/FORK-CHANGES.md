@@ -264,7 +264,7 @@ mit einem System-Verzeichnis alle Dokumente aufzählen, sehen zwei zusätzliche 
 
 | Datei | Zweck |
 | --- | --- |
-| `local-only/opencode.jsonc_template` | Config, die per Config abschaltbare Zugriffe sperrt: `update: disable`, `share: disabled`, `formatter: false`, webfetch-Deny (Loopback erlaubt), festes Standardmodell, Provider-Vorlage `organisation` (OpenAI-kompatibel, lokale Basis-URL, Hinweis zu `reasoning_effort`) |
+| `local-only/opencode.jsonc_template` | Config, die per Config abschaltbare Zugriffe sperrt: `update: disable`, `share: disabled`, `formatter: false`, webfetch-Deny (Loopback erlaubt), festes Standardmodell, Provider-Vorlage `organisation` (OpenAI-kompatibel, lokale Basis-URL, Standard-Denkstufe `high` mit umschaltbaren `variants`, Limits 128000/64000) mit auskommentierten Beispiel-Modelleinträgen `<mistral-large-4-id>`, `<mistral-small-4-id>`, `<gpt-oss-120b-id>` (Platzhalter-Schlüssel, von den Install-Skripten nicht ersetzt; Limits einheitlich 128000/64000, Sampling und stärkste Denkstufe als Standard-`body` laut Modellkarten, umschaltbare Denkstufen als `variants`, gpt-oss nur Texteingabe) |
 | `local-only/offline.env` | Env-Variablen für macOS/Linux: `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_DISABLE_FREE_MODELS` |
 | `local-only/opencode-offline.cmd` | Windows-Starter: gleiche Variablen, `rg.exe` neben `opencode.exe` im `PATH` |
 

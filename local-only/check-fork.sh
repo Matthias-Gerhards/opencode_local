@@ -64,6 +64,9 @@ check "install.bat in der ZIP"         local-only/build-windows.sh 'for f in ins
 check "Platzhalter Organisation LLM"   local-only/opencode.jsonc_template '"name": "Organisation LLM"'
 check "Platzhalter model-id"           local-only/opencode.jsonc_template '"model": "organisation/model-id"'
 check "Platzhalter Organisation model" local-only/opencode.jsonc_template '"name": "Organisation model"'
+check "Beispiel Mistral Large 4"     local-only/opencode.jsonc_template '// "<mistral-large-4-id>": {'
+check "Beispiel Mistral Small 4"     local-only/opencode.jsonc_template '// "<mistral-small-4-id>": {'
+check "Beispiel gpt-oss-120b"        local-only/opencode.jsonc_template '// "<gpt-oss-120b-id>": {'
 check "Platzhalter Model_Url"          local-only/opencode.jsonc_template '"baseURL": "http://llm.intern:8000/v1"'
 check "OPENCODE_CHANNEL wird gelesen"  packages/script/src/index.ts 'if (env.OPENCODE_CHANNEL) return env.OPENCODE_CHANNEL'
 

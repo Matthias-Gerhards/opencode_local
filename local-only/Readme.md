@@ -59,11 +59,17 @@ The output must list `organisation/<model-id>`.
 ## Troubleshooting
 
 - **The model does not read files / does not call tools:** the server must support tool calling. For reasoning
-  models, set `"body": { "reasoning_effort": "none" }` on the model in `opencode.jsonc`.
+  models, select a lower reasoning variant in opencode (`none` where the model offers it), or set `"body": { "reasoning_effort": "none" }` on the
+  model in `opencode.jsonc`.
+- **Mistral Large 4, Mistral Small 4, gpt-oss-120b:** `opencode.jsonc` contains commented-out example entries for
+  these models. Uncomment only the ones your server offers, replace each placeholder key such as
+  `"<mistral-large-4-id>"` (not replaced by the install script) with the ID from `GET <baseURL>/models`, and set
+  `"limit.context"` (preset: 128000) to the server's context length if the server is started with a smaller
+  `--max-model-len`. The vLLM flags each model needs for tool calls are noted next to its entry.
 - **"Timed out waiting for response headers":** add e.g. `"headerTimeout": 900000` (milliseconds) under
   `"settings"`.
 - **"ripgrep not found":** `rg.exe` must be in the same folder as `opencode.exe`.
-- **"ECONNREFUSED", or an Ollama / LM Studio model is used:** set `"model": "organisation/<model-id>"` in
+- **"ECONNREFUSED", or a different model is used:** set `"model": "organisation/<model-id>"` in
   `opencode.jsonc`.
 - **The provider is missing from `opencode-offline.cmd models` after renaming it:** the name in one of the five
   `[organisation]` places in `opencode.jsonc` does not match. The policies block every provider that is not allowed
