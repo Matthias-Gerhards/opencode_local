@@ -338,6 +338,27 @@ ausgewertet wird (Skript einmal laufen lassen, die Zeile `"channel": "local-only
 
 ---
 
+## 8. Upstream-Workflows im Fork deaktiviert (nur GitHub-Einstellung, keine Datei geändert)
+
+**Zweck:** Geplante Upstream-Workflows, die fest auf `anomalyco/opencode` zielen, sollen aus dem Fork heraus nicht
+versuchen, dort zu schreiben (und nicht jede Nacht mit einer Fehlermail scheitern).
+
+| Workflow | Grund |
+| --- | --- |
+| `triage-close-prs` | `script/github/close-prs.ts` hat `defaultRepo = "anomalyco/opencode"`, will dort alte PRs kommentieren und schließen; scheiterte seit 2026-11-23 täglich mit `403 Resource not accessible by integration` |
+| `triage-close-issues` | `script/github/close-issues.ts` hat `repo = "anomalyco/opencode"` fest eingetragen, gleiches Problem, sobald ein Issue passt |
+
+**Eingriff:** Am 2026-12-01 per `gh workflow disable <datei> --repo Matthias-Gerhards/opencode_local` abgeschaltet.
+Die Workflow-Dateien bleiben unverändert, daher keine Merge-Konflikte. Rückgängig: `gh workflow enable <datei>`.
+Weiter aktiv: `triage-compliance-close` (arbeitet auf dem Fork, eigene PRs sind als `OWNER` ausgenommen),
+`nightly-beta` (läuft nur in `anomalyco/opencode`).
+
+**Nach jedem Release-Wechsel:** neue geplante Workflows (`grep -ln "schedule:" .github/workflows/*.yml`) auf fest
+eingetragene Upstream-Ziele prüfen und ggf. ebenso deaktivieren. Stand prüfen:
+`gh workflow list --all --repo Matthias-Gerhards/opencode_local`.
+
+---
+
 ## Offene Punkte (noch nicht umgesetzt)
 
 Siehe Tabelle in `CLAUDE.md` – Einträge ohne ✅: Auto-Update-Code, Console/Konto, webfetch im Code,
