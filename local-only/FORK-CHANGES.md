@@ -340,21 +340,23 @@ ausgewertet wird (Skript einmal laufen lassen, die Zeile `"channel": "local-only
 
 ## 8. Upstream-Workflows im Fork deaktiviert (nur GitHub-Einstellung, keine Datei geändert)
 
-**Zweck:** Geplante Upstream-Workflows, die fest auf `anomalyco/opencode` zielen, sollen aus dem Fork heraus nicht
-versuchen, dort zu schreiben (und nicht jede Nacht mit einer Fehlermail scheitern).
+**Zweck:** Upstream-Workflows zur Triage sollen im Fork nicht laufen: Teile zielen fest auf `anomalyco/opencode`
+(schreiben aus dem Fork heraus dorthin, nächtliche Fehlermails), die übrigen wenden Upstream-Regeln auf PRs im Fork an.
 
 | Workflow | Grund |
 | --- | --- |
 | `triage-close-prs` | `script/github/close-prs.ts` hat `defaultRepo = "anomalyco/opencode"`, will dort alte PRs kommentieren und schließen; scheiterte seit 2026-11-23 täglich mit `403 Resource not accessible by integration` |
 | `triage-close-issues` | `script/github/close-issues.ts` hat `repo = "anomalyco/opencode"` fest eingetragen, gleiches Problem, sobald ein Issue passt |
+| `triage-pr-standards` | prüft PRs gegen die Upstream-PR-Vorlage, setzt `needs:compliance` und kommentiert (traf PR #4 und #5) |
+| `triage-compliance-close` | schließt PRs mit `needs:compliance` nach 72 h (alle 30 Min.); Owner ausgenommen, PRs anderer wären betroffen |
+| `triage-contributor` | setzt Upstream-Contributor-Labels |
 
 **Eingriff:** Am 2026-12-01 per `gh workflow disable <datei> --repo Matthias-Gerhards/opencode_local` abgeschaltet.
 Die Workflow-Dateien bleiben unverändert, daher keine Merge-Konflikte. Rückgängig: `gh workflow enable <datei>`.
-Weiter aktiv: `triage-compliance-close` (arbeitet auf dem Fork, eigene PRs sind als `OWNER` ausgenommen),
-`nightly-beta` (läuft nur in `anomalyco/opencode`).
+Weiter aktiv: `local-only-install` (Windows-Test von `install.bat`), `nightly-beta` (läuft nur in `anomalyco/opencode`).
 
-**Nach jedem Release-Wechsel:** neue geplante Workflows (`grep -ln "schedule:" .github/workflows/*.yml`) auf fest
-eingetragene Upstream-Ziele prüfen und ggf. ebenso deaktivieren. Stand prüfen:
+**Nach jedem Release-Wechsel:** neue geplante und PR-Workflows (`grep -lnE "schedule:|pull_request_target:" .github/workflows/*.yml`)
+auf fest eingetragene Upstream-Ziele und Upstream-Regeln prüfen und ggf. ebenso deaktivieren. Stand prüfen:
 `gh workflow list --all --repo Matthias-Gerhards/opencode_local`.
 
 ---
