@@ -264,7 +264,7 @@ mit einem System-Verzeichnis alle Dokumente aufzählen, sehen zwei zusätzliche 
 
 | Datei | Zweck |
 | --- | --- |
-| `local-only/opencode.jsonc_template` | Config, die per Config abschaltbare Zugriffe sperrt: `update: disable`, `share: disabled`, `formatter: false`, webfetch-Deny (Loopback erlaubt), festes Standardmodell, Provider-Vorlage `organisation` (OpenAI-kompatibel, lokale Basis-URL, Hinweis zu `reasoning_effort`) |
+| `local-only/opencode.jsonc_template` | Config, die per Config abschaltbare Zugriffe sperrt: `update: disable`, `share: disabled`, `formatter: false`, webfetch-Deny (Loopback erlaubt), festes Standardmodell, Provider-Vorlage `organisation` (OpenAI-kompatibel, lokale Basis-URL, Standard-Denkstufe `high` mit umschaltbaren `variants`, Limits 128000/64000) mit auskommentierten Beispiel-Modelleinträgen `<mistral-large-4-id>`, `<mistral-small-4-id>`, `<gpt-oss-120b-id>` (Platzhalter-Schlüssel, von den Install-Skripten nicht ersetzt; Limits einheitlich 128000/64000, Sampling und stärkste Denkstufe als Standard-`body` laut Modellkarten, umschaltbare Denkstufen als `variants`, gpt-oss nur Texteingabe) |
 | `local-only/offline.env` | Env-Variablen für macOS/Linux: `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_DISABLE_FREE_MODELS` |
 | `local-only/opencode-offline.cmd` | Windows-Starter: gleiche Variablen, `rg.exe` neben `opencode.exe` im `PATH` |
 
@@ -335,6 +335,29 @@ Datenbank. Den Channel nur mit Migrationshinweis im Release ändern.
 **Nach jedem Release-Wechsel:** prüfen, ob `packages/cli/script/build.ts` noch `OPENCODE_TARGET`, `--outdir` und
 den Ausgabepfad `<outdir>/cli-windows-x64/bin/opencode.exe` unterstützt und ob `OPENCODE_CHANNEL` weiterhin
 ausgewertet wird (Skript einmal laufen lassen, die Zeile `"channel": "local-only"` am Anfang der Ausgabe prüfen).
+
+---
+
+## 8. Upstream-Workflows im Fork deaktiviert (nur GitHub-Einstellung, keine Datei geändert)
+
+**Zweck:** Upstream-Workflows zur Triage sollen im Fork nicht laufen: Teile zielen fest auf `anomalyco/opencode`
+(schreiben aus dem Fork heraus dorthin, nächtliche Fehlermails), die übrigen wenden Upstream-Regeln auf PRs im Fork an.
+
+| Workflow | Grund |
+| --- | --- |
+| `triage-close-prs` | `script/github/close-prs.ts` hat `defaultRepo = "anomalyco/opencode"`, will dort alte PRs kommentieren und schließen; scheiterte seit 2026-11-23 täglich mit `403 Resource not accessible by integration` |
+| `triage-close-issues` | `script/github/close-issues.ts` hat `repo = "anomalyco/opencode"` fest eingetragen, gleiches Problem, sobald ein Issue passt |
+| `triage-pr-standards` | prüft PRs gegen die Upstream-PR-Vorlage, setzt `needs:compliance` und kommentiert (traf PR #4 und #5) |
+| `triage-compliance-close` | schließt PRs mit `needs:compliance` nach 72 h (alle 30 Min.); Owner ausgenommen, PRs anderer wären betroffen |
+| `triage-contributor` | setzt Upstream-Contributor-Labels |
+
+**Eingriff:** Am 2026-12-01 per `gh workflow disable <datei> --repo Matthias-Gerhards/opencode_local` abgeschaltet.
+Die Workflow-Dateien bleiben unverändert, daher keine Merge-Konflikte. Rückgängig: `gh workflow enable <datei>`.
+Weiter aktiv: `local-only-install` (Windows-Test von `install.bat`), `nightly-beta` (läuft nur in `anomalyco/opencode`).
+
+**Nach jedem Release-Wechsel:** neue geplante und PR-Workflows (`grep -lnE "schedule:|pull_request_target:" .github/workflows/*.yml`)
+auf fest eingetragene Upstream-Ziele und Upstream-Regeln prüfen und ggf. ebenso deaktivieren. Stand prüfen:
+`gh workflow list --all --repo Matthias-Gerhards/opencode_local`.
 
 ---
 
