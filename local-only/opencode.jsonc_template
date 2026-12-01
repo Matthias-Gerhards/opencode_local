@@ -80,18 +80,8 @@
           "limit": { "context": 128000, "output": 64000 }
         },
 
-        // Beispielkonfigurationen (auskommentiert), auf Programmierleistung eingestellt (Werte aus den Modellkarten,
-        // Stand 2026-12). Verwenden: nur Modelle einkommentieren, die der Server anbietet (Zeilen markieren, Strg+/
-        // bzw. Cmd+/), dann bearbeiten. Jeder Block endet mit Komma, beliebige Blöcke lassen sich kombinieren.
-        // - Schlüssel "<...-id>" ist ein Platzhalter (wird bei der Installation nicht ersetzt): durch die Modell-ID
-        //   ersetzen, wie GET <baseURL>/models sie liefert (vLLM: --served-model-name), z. B. "mistral-large-4".
-        // - "limit": einheitlich 128000 Kontext / 64000 Ausgabe. "limit.context" darf nicht größer sein als die
-        //   Kontextlänge des Servers (vLLM: --max-model-len), sonst lehnt der Server lange Sitzungen ab, bevor
-        //   opencode zusammenfasst. Ist sie kleiner, hier denselben Wert eintragen.
-        // - "limit.output" ist nur eine Obergrenze: opencode kürzt max_tokens auf den Platz, der im Kontext frei ist.
-        // - "body" gilt für jeden Request (Standard = stärkste Denkstufe), "variants" sind in opencode umschaltbare
-        //   Stufen und überschreiben den Body. Fehlen beim Denken Tool-Calls, kleinere Stufe wählen.
-
+        // Beispielkonfigurationen für verschiedene Modelle:
+   
         // // vLLM: --tool-call-parser mistral --reasoning-parser mistral --enable-auto-tool-choice (sonst keine Tool-Calls)
         // "<mistral-large-4-id>": {
           // "name": "Mistral Large 4",
