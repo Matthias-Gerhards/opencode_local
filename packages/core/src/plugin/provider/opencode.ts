@@ -186,7 +186,9 @@ export const OpencodePlugin = define<
 >({
   id: "opencode.provider.opencode",
   effect: Effect.fn(function* (ctx) {
-    const disableFree = ["1", "true"].includes(process.env.OPENCODE_DISABLE_FREE_MODELS?.toLowerCase() ?? "")
+    // local-only: free opencode models run in the cloud, so the provider never gets the public key without credentials,
+    // whatever OPENCODE_DISABLE_FREE_MODELS says.
+    const disableFree = true
     const client = yield* HttpClient.HttpClient
     // Every request here goes to the Console, which reads the User-Agent to tell which OpenCode a member runs
     // and whether it evaluates the policies it is being sent.
