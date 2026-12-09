@@ -625,5 +625,24 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(Service, make)
 
+// local-only: the CLI never checks for or installs updates. Version lookups and installs reach opencode.ai,
+// formulae.brew.sh and package registries, so they fail here whatever the config says; uninstall stays local.
+const offlineMessage = "Updates are disabled in this offline build. Replace opencode by hand to update."
+export const offlineLayer = Layer.effect(
+  Service,
+  make.pipe(
+    Effect.map((updater) =>
+      Service.of({
+        ...updater,
+        run: () => Effect.succeed(undefined),
+        check: () => Effect.succeed({ type: "unavailable" as const, message: offlineMessage }),
+        apply: () => Effect.fail(new Error(offlineMessage)),
+        latest: () => Effect.fail(new Error(offlineMessage)),
+        upgrade: () => Effect.fail(new Error(offlineMessage)),
+      }),
+    ),
+  ),
+)
+
 export * as Updater from "./updater"
 export { action, type Action, type Policy } from "./updater-action"
