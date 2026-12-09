@@ -38,7 +38,9 @@ jobs:
           for f in install.bat opencode.jsonc_template; do
             tr -d '\r' < "local-only/$f" | sed 's/$/\r/' > "$tmp/pkg/$f"
           done
-          cp local-only/install.sh "$tmp/pkg/opencode.jsonc_template" "$tmp/sh/"
+          # Platzhalter für ripgrep; install.bat/install.sh kopieren die Datei nur
+          printf 'rg-placeholder' > "$tmp/pkg/rg.exe"
+          cp local-only/install.sh "$tmp/pkg/opencode.jsonc_template" "$tmp/pkg/rg.exe" "$tmp/sh/"
           printf 'ACME & Co/1\nqwen3-coder:30b\nhttps://llm.acme.local/v1&x=1\nrunneradmin\n' \
             | USERS_DIR="$tmp/sh-users" bash "$tmp/sh/install.sh"
           cp "$tmp/sh/opencode.jsonc" "$tmp/expected.jsonc"
@@ -50,6 +52,8 @@ jobs:
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg'
           $local = Join-Path $pkg 'opencode.jsonc'
           $target = 'C:\Users\runneradmin\.config\opencode\opencode.jsonc'
+          $rg = 'C:\Users\runneradmin\.cache\opencode\bin\rg.exe'
+          $rgSource = Join-Path $pkg 'rg.exe'
           $templateHash = (Get-FileHash (Join-Path $pkg 'opencode.jsonc_template')).Hash
           $failed = @()
 
@@ -71,6 +75,9 @@ jobs:
 
           if ($env:USERNAME -ne 'runneradmin') { throw "unexpected runner user $env:USERNAME" }
           if (Test-Path $target) { throw "$target exists before the test" }
+          if (Test-Path $rg) { throw "$rg exists before the test" }
+          function UserKey { [Environment]::GetEnvironmentVariable('ORGANISATION_API_KEY', 'User') }
+          if ($null -ne (UserKey)) { throw 'ORGANISATION_API_KEY is set before the test' }
 
           # Ungültige Eingaben: Exit 1, nichts geschrieben
           $invalid = [ordered]@{
@@ -79,15 +86,24 @@ jobs:
             'missing user folder'  = @('a', 'm', 'http://x/v1', 'ghost')
             'path in user name'    = @('a', 'm', 'http://x/v1', '..\Public')
             'dot user name'        = @('a', 'm', 'http://x/v1', '..')
+            # C:\Users\Public existiert, Benutzervariablen gelten aber nur für den angemeldeten Benutzer
+            'key for other user'   = @('a', 'm', 'http://x/v1', 'Public', 'k')
           }
+          # Fehlendes rg.exe: Abbruch vor den Fragen
+          Move-Item $rgSource "$rgSource.away"
+          $code = Invoke-Install 'missing rg.exe' @('a', 'm', 'http://x/v1', 'runneradmin')
+          Move-Item "$rgSource.away" $rgSource
+          Check 'missing rg.exe: exit 1' ($code -eq 1)
+          Check 'missing rg.exe: nothing written' (-not (Test-Path $local) -and -not (Test-Path (Split-Path $target)) -and -not (Test-Path $rg))
+
           foreach ($case in $invalid.GetEnumerator()) {
             $code = Invoke-Install $case.Key $case.Value
             Check "$($case.Key): exit 1" ($code -eq 1)
-            Check "$($case.Key): nothing written" (-not (Test-Path $local) -and -not (Test-Path (Split-Path $target)) -and -not (Test-Path 'C:\Users\ghost'))
+            Check "$($case.Key): nothing written" (-not (Test-Path $local) -and -not (Test-Path (Split-Path $target)) -and -not (Test-Path 'C:\Users\ghost') -and -not (Test-Path 'C:\Users\Public\.config') -and -not (Test-Path $rg) -and $null -eq (UserKey))
           }
 
-          # Erster gültiger Lauf, Enter beim Benutzernamen = angemeldeter Benutzer
-          $code = Invoke-Install 'valid run 1' @('ACME & Co/1', 'qwen3-coder:30b', 'https://llm.acme.local/v1&x=1', '')
+          # Erster gültiger Lauf, Enter beim Benutzernamen = angemeldeter Benutzer; Key mit Sonderzeichen und Rand-Leerzeichen
+          $code = Invoke-Install 'valid run 1' @('ACME & Co/1', 'qwen3-coder:30b', 'https://llm.acme.local/v1&x=1', '', '  k&y|%PATH%"z  ')
           Check 'run 1: exit 0' ($code -eq 0)
           $bytes = [IO.File]::ReadAllBytes($local)
           $expected = Join-Path $env:RUNNER_TEMP 'expected.jsonc'
@@ -107,6 +123,8 @@ jobs:
           Check 'run 1: CRLF kept' (-not ($text -match '[^\r]\n'))
           Check 'run 1: values set' ($text.Contains('"name": "ACME & Co/1"') -and $text.Contains('"model": "organisation/qwen3-coder:30b"') -and $text.Contains('"name": "qwen3-coder:30b"') -and $text.Contains('"baseURL": "https://llm.acme.local/v1&x=1"'))
           Check 'run 1: placeholders gone' (-not $text.Contains('Organisation LLM') -and -not $text.Contains('Organisation model') -and -not $text.Contains('model-id') -and -not $text.Contains('llm.intern'))
+          Check 'run 1: rg.exe copied to cache bin' ((Test-Path $rg) -and (Get-FileHash $rg).Hash -eq (Get-FileHash $rgSource).Hash)
+          Check 'run 1: API key set literally and trimmed' ((UserKey) -ceq 'k&y|%PATH%"z')
           Check 'run 1: no backups yet' (-not (Test-Path "$local.bak") -and -not (Test-Path "$target.bak"))
           $run1Hash = (Get-FileHash $local).Hash
 
@@ -116,6 +134,7 @@ jobs:
           Check 'run 2: local backup = run 1' ((Get-FileHash "$local.bak").Hash -eq $run1Hash)
           Check 'run 2: user backup = run 1' ((Get-FileHash "$target.bak").Hash -eq $run1Hash)
           Check 'run 2: new values copied' ([IO.File]::ReadAllText($target).Contains('"model": "organisation/m2"'))
+          Check 'run 2: Enter keeps API key' ((UserKey) -ceq 'k&y|%PATH%"z')
 
           Check 'template unchanged' ((Get-FileHash (Join-Path $pkg 'opencode.jsonc_template')).Hash -eq $templateHash)
 

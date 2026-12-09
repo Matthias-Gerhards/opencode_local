@@ -53,9 +53,9 @@ git switch -c update-<release> origin/dev
 git checkout origin/local -- local-only CLAUDE.md packages/tui/assets/tree-sitter \
   packages/tui/script/vendor-parsers.mjs packages/tui/script/parsers-languages.json \
   packages/tui/src/parsers-local.node.ts packages/tui/src/tree-sitter-assets.d.ts \
-  packages/tui/test/util/parsers-local.test.ts
+  packages/tui/test/util/parsers-local.test.ts packages/cli/test/updater-offline.test.ts
 node packages/tui/script/vendor-parsers.mjs       # Grammatiken passend zur neuen parsers-config.ts (braucht Netz)
-# danach die Code-Eingriffe aus den Abschnitten 1–4 von Hand einbauen
+# danach die Code-Eingriffe aus den Abschnitten 1–4, 9 und 10 von Hand einbauen
 ```
 
 Nach dem Wechsel zusätzlich die **Restliste externer Zugriffe** neu erzeugen (`check-fork.sh` gibt sie aus) und
@@ -107,7 +107,8 @@ const refresh = Effect.fn("ModelsDev.refresh")(function* (force = false) {
 ## 2. ripgrep nie herunterladen
 
 **Zweck:** Kein Download von GitHub-Releases. Fehlt `rg`, gibt es einen klaren Fehler. `rg` muss im `PATH` liegen
-(Windows: `rg.exe` neben `opencode.exe`, siehe `opencode-offline.cmd`).
+oder unter `Global.Path.bin` (`~/.cache/opencode/bin`; Windows: `install.bat` kopiert `rg.exe` nach
+`%USERPROFILE%\.cache\opencode\bin\`, Abschnitt 7).
 
 **Commit:** `cfcc008606 feat(core): disable ripgrep download …`
 
@@ -260,19 +261,23 @@ mit einem System-Verzeichnis alle Dokumente aufzählen, sehen zwei zusätzliche 
 
 ---
 
-## 5. Offline-Konfiguration und Startskripte (nur `local-only/`, konfliktfrei)
+## 5. Offline-Konfiguration (nur `local-only/`, konfliktfrei)
 
 | Datei | Zweck |
 | --- | --- |
 | `local-only/opencode.jsonc_template` | Config, die per Config abschaltbare Zugriffe sperrt: `update: disable`, `share: disabled`, `formatter: false`, webfetch-Deny (Loopback erlaubt), festes Standardmodell, Provider-Vorlage `organisation` (OpenAI-kompatibel, lokale Basis-URL, Standard-Denkstufe `high` mit umschaltbaren `variants`, Limits 128000/64000) mit auskommentierten Beispiel-Modelleinträgen `<mistral-large-4-id>`, `<mistral-small-4-id>`, `<gpt-oss-120b-id>` (Platzhalter-Schlüssel, von den Install-Skripten nicht ersetzt; Limits einheitlich 128000/64000, Sampling und stärkste Denkstufe als Standard-`body` laut Modellkarten, umschaltbare Denkstufen als `variants`, gpt-oss nur Texteingabe) |
-| `local-only/offline.env` | Env-Variablen für macOS/Linux: `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_DISABLE_FREE_MODELS` |
-| `local-only/opencode-offline.cmd` | Windows-Starter: gleiche Variablen, `rg.exe` neben `opencode.exe` im `PATH` |
+
+Bis 2026-12-08 gab es zusätzlich `local-only/offline.env` (macOS/Linux) und den Windows-Starter
+`local-only/opencode-offline.cmd`. Sie setzten `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_AUTOUPDATE` und
+`OPENCODE_DISABLE_FREE_MODELS` und legten `rg.exe` in den `PATH`. Entfernt, weil alles davon fest im Programm steht
+(Abschnitte 1, 9, 10) bzw. `install.bat` es erledigt (`rg.exe`, API-Key; Abschnitt 7). Umgebungsvariablen waren
+außerdem unzuverlässig: der Hintergrund-Server behält die Umgebung des Aufrufs, der ihn gestartet hat.
 
 **Nach jedem Release-Wechsel:** prüfen, ob die verwendeten Config-Schlüssel und Env-Flags noch existieren
 (Upstream benennt gelegentlich um):
 
 ```sh
-grep -rn "OPENCODE_DISABLE_AUTOUPDATE\|OPENCODE_DISABLE_FREE_MODELS\|OPENCODE_DISABLE_MODELS_FETCH\|OPENCODE_MODELS_URL\|OPENCODE_MODELS_PATH" packages/*/src | head
+grep -rn "OPENCODE_MODELS_URL\|OPENCODE_MODELS_PATH" packages/*/src | head
 ```
 
 Config-Schlüssel (`update`, `share`, `formatter`, `permissions`, `policies`; `websearch` siehe Abschnitt 4) im Schema unter
@@ -302,15 +307,15 @@ bauen. Bis 2026-11-10 wurde sie von Hand zusammengestellt; die Anleitung (bis da
 | --- | --- |
 | `local-only/build-windows.sh` | Cross-Compile von `opencode.exe` auf macOS/Linux (`OPENCODE_TARGET=windows-x64 bun run script/build.ts` in `packages/cli`), Ordner `opencode-windows/` zusammenstellen, Textdateien auf CRLF umstellen, ZIP packen. Gibt Prüfsumme, Commit und den passenden `gh release create`-Befehl aus |
 | `local-only/Readme.md` | Einrichtungs- und Fehlerhinweise für Windows-Anwender, englisch, Markdown (im Repo LF, in der ZIP CRLF) |
-| `local-only/install.bat` | Fragt `Organisations_Name`, `Model_Name`, `Model_Url`, `Windows_Username` (Enter = angemeldeter Benutzer) ab, erzeugt `opencode.jsonc` aus `opencode.jsonc_template` daneben (Vorlage bleibt unverändert) und kopiert sie nach `C:\Users\<Windows_Username>\.config\opencode\` (nur `.config\opencode` wird bei Bedarf angelegt; `C:\Users\<Windows_Username>` muss existieren, sonst Fehler vor jedem Schreibzugriff; in Windows verbotene Zeichen im Namen werden abgelehnt). Ersetzt wörtlich `Organisation LLM` (durch `Organisations_Name`), `Organisation model` und `model-id` (beide durch `Model_Name`) sowie `http://llm.intern:8000/v1` (überall, auch im Kommentar `<model-id>`). Eine vorhandene `opencode.jsonc` wird an beiden Orten vorher als `opencode.jsonc.bak` gesichert (überschreibt die Sicherung des vorigen Laufs). Ersetzung per PowerShell (`String.Replace`, UTF-8 ohne BOM), Benutzereingaben nur über `$env:`, nie per `%…%`. Lehnt `"` und `\` ab und verlangt `http(s)://` |
-| `local-only/install.sh` | Testfassung von `install.bat` mit gleichen Abläufen für macOS/Linux (awk mit `index()`, da Bash 3.2 Quotes in `${var//…}` falsch behandelt). Nicht in der ZIP; Änderungen immer in beiden Dateien nachziehen. Im Repo aufgerufen, schreibt es `local-only/opencode.jsonc` (+ `.bak`), beide gitignored. Benutzerordner: Elternordner von `$HOME`; zum Testen `USERS_DIR=<tmp>` setzen, sonst wird die eigene `~/.config/opencode/opencode.jsonc` überschrieben |
-| `.github/workflows/local-only-install.yml` | Testet `install.bat` auf `windows-latest` in echtem `cmd.exe` mit PowerShell 5.1 (CRLF wie in der ZIP, Eingaben per `install.bat < input.txt`): ungültige Eingaben und fehlender Benutzerordner (Exit 1, nichts geschrieben), zwei gültige Läufe (Kopie nach `C:\Users\runneradmin\.config\opencode`, Backups, kein BOM, CRLF, Vorlage unverändert) und gleicher Inhalt wie `install.sh` (Git Bash; Vergleich ohne CR, da awk dort CR beim Lesen entfernt). Läuft bei PRs, die `install.*`/`opencode.jsonc_template` ändern, und per Hand. Neue Datei, kein Upstream-Konflikt |
+| `local-only/install.bat` | Fragt `Organisations_Name`, `Model_Name`, `Model_Url`, `Windows_Username` (Enter = angemeldeter Benutzer) und optional `ORGANISATION_API_KEY` (Enter = nicht ändern) ab, erzeugt `opencode.jsonc` aus `opencode.jsonc_template` daneben (Vorlage bleibt unverändert) und kopiert sie nach `C:\Users\<Windows_Username>\.config\opencode\` (nur `.config\opencode` wird bei Bedarf angelegt; `C:\Users\<Windows_Username>` muss existieren, sonst Fehler vor jedem Schreibzugriff; in Windows verbotene Zeichen im Namen werden abgelehnt). Ersetzt wörtlich `Organisation LLM` (durch `Organisations_Name`), `Organisation model` und `model-id` (beide durch `Model_Name`) sowie `http://llm.intern:8000/v1` (überall, auch im Kommentar `<model-id>`). Eine vorhandene `opencode.jsonc` wird an beiden Orten vorher als `opencode.jsonc.bak` gesichert (überschreibt die Sicherung des vorigen Laufs). Ersetzung per PowerShell (`String.Replace`, UTF-8 ohne BOM), Benutzereingaben nur über `$env:`, nie per `%…%`. Lehnt `"` und `\` ab und verlangt `http(s)://`. Ein eingegebener API-Key wird (ohne Rand-Leerzeichen) per `[Environment]::SetEnvironmentVariable(…, 'User')` als Benutzervariable `ORGANISATION_API_KEY` gesetzt, nach dem Kopieren der Config; da das nur für den angemeldeten Benutzer geht, ist Key + anderer `Windows_Username` ein Fehler vor jedem Schreibzugriff. Kopiert `rg.exe` (muss neben `install.bat` liegen, sonst Fehler vor den Fragen) nach `C:\Users\<Windows_Username>\.cache\opencode\bin\rg.exe` (= `Global.Path.bin`; ein gesetztes `XDG_CACHE_HOME` wird nicht beachtet), dort findet `binary.ts` ripgrep ohne `PATH`. Damit startet `opencode.exe` direkt, ohne Starter |
+| `local-only/install.sh` | Testfassung von `install.bat` mit gleichen Abläufen für macOS/Linux (fragt und prüft den API-Key ebenso, setzt aber keine Variable; kopiert `rg.exe` nach `<Benutzerordner>/.cache/opencode/bin/`, zum Testen genügt eine beliebige Datei `rg.exe`) (awk mit `index()`, da Bash 3.2 Quotes in `${var//…}` falsch behandelt). Nicht in der ZIP; Änderungen immer in beiden Dateien nachziehen. Im Repo aufgerufen, schreibt es `local-only/opencode.jsonc` (+ `.bak`), beide gitignored. Benutzerordner: Elternordner von `$HOME`; zum Testen `USERS_DIR=<tmp>` setzen, sonst wird die eigene `~/.config/opencode/opencode.jsonc` überschrieben |
+| `.github/workflows/local-only-install.yml` | Testet `install.bat` auf `windows-latest` in echtem `cmd.exe` mit PowerShell 5.1 (CRLF wie in der ZIP, Eingaben per `install.bat < input.txt`): ungültige Eingaben und fehlender Benutzerordner (Exit 1, nichts geschrieben), zwei gültige Läufe (Kopie nach `C:\Users\runneradmin\.config\opencode`, Backups, kein BOM, CRLF, Vorlage unverändert) und gleicher Inhalt wie `install.sh` (Git Bash; Vergleich ohne CR, da awk dort CR beim Lesen entfernt), API-Key: wörtlich mit Sonderzeichen gesetzt, Enter behält ihn, anderer Benutzer wird abgelehnt; `rg.exe` (Platzhalterdatei): fehlt sie, Abbruch ohne Schreibzugriff, sonst Kopie nach `.cache\opencode\bin`. Läuft bei PRs, die `install.*`/`opencode.jsonc_template` ändern, und per Hand. Neue Datei, kein Upstream-Konflikt |
 
 ```sh
 local-only/build-windows.sh <pfad/zu/rg.exe> [ausgabeordner]    # Standard: local-only/dist/ (gitignored)
 ```
 
-Inhalt der ZIP: `opencode.exe`, `rg.exe`, `install.bat`, `opencode-offline.cmd`, `opencode.jsonc_template`, `Readme.md`
+Inhalt der ZIP: `opencode.exe`, `rg.exe`, `install.bat`, `opencode.jsonc_template`, `Readme.md`
 (alle im Unterordner `opencode-windows/`). Werden die Platzhalter in `opencode.jsonc_template` umbenannt, `install.bat`,
 `install.sh` und die Platzhalter-Prüfungen in `check-fork.sh` mitziehen.
 
@@ -361,8 +366,63 @@ auf fest eingetragene Upstream-Ziele und Upstream-Regeln prüfen und ggf. ebenso
 
 ---
 
+## 9. Update-Prüfung und Upgrades fest abgeschaltet
+
+**Zweck:** Weder die automatische Update-Prüfung noch die manuelle Prüfung in der TUI noch `opencode upgrade`
+verbinden sich mit opencode.ai, formulae.brew.sh oder Paketquellen, unabhängig von Config und Env. Vorher galt nur
+`"update": "disable"` bzw. `OPENCODE_DISABLE_AUTOUPDATE` für die automatische Prüfung; die manuelle Prüfung
+(`updater.check()`) beachtete beides nicht.
+
+**Eingriff:**
+- `packages/cli/src/services/updater.ts`: neues `export const offlineLayer` am Dateiende. Es baut den echten
+  Updater (`make`) und ersetzt `run` (→ `undefined`), `check` (→ `unavailable` mit Hinweis), `apply`, `latest` und
+  `upgrade` (→ Fehler „Updates are disabled in this offline build …“). `method` und `removal` (Deinstallation,
+  lokal) bleiben.
+- `packages/cli/src/index.ts`: `Effect.provide(Updater.layer)` → `Effect.provide(Updater.offlineLayer)`.
+
+Die Upstream-Logik in `make` bleibt unverändert, ebenso ihre Tests (`updater-install.test.ts`, `upgrade.test.ts`),
+die `Updater.layer` bzw. einen eigenen Stub verwenden.
+
+**Test:** neu `packages/cli/test/updater-offline.test.ts` (Config mit `update: auto`: `run` liefert nichts,
+`check` meldet `unavailable`, `latest`/`upgrade`/`apply` schlagen fehl, ohne einen Prozess zu starten).
+
+**Konflikt-Hinweise:** Kommt in `Interface` eine neue Methode mit Netzzugriff hinzu, im `offlineLayer` ebenfalls
+ersetzen. Wird `Updater.layer` an weiteren Stellen eingehängt (`grep -rn "Updater.layer" packages/cli/src`), dort
+ebenfalls `offlineLayer` verwenden.
+
+**Prüfen:** `cd packages/cli && bun test --timeout 30000 test/updater-offline.test.ts`
+
+---
+
+## 10. Kostenlose opencode-Modelle fest gesperrt
+
+**Zweck:** Die kostenlosen Zen-Modelle des Anbieters `opencode` laufen in der Cloud. Upstream schaltet den Anbieter
+ohne Zugangsdaten mit dem Schlüssel `public` frei, außer mit `OPENCODE_DISABLE_FREE_MODELS=1`. Im Fork bekommt er
+diesen Schlüssel nie; ohne Zugangsdaten bleibt der Anbieter samt allen Modellen gesperrt. Vorher hing das an der
+Env-Variable bzw. an der Policy `provider.use * deny` in der Config.
+
+**Eingriff:** `packages/core/src/plugin/provider/opencode.ts`: `const disableFree = true` statt Auswertung von
+`OPENCODE_DISABLE_FREE_MODELS`.
+
+Bewusst **nicht** geändert: die gleichnamige Zeile in `packages/core/src/model.ts` (filtert kostenlose Modelle aus
+dem Katalog). Fest auf `true` gesetzt würde sie fünf weitere Upstream-Tests brechen (`catalog.test.ts`,
+`config/provider.test.ts`, `plugin/models-dev.test.ts`, `plugin/verbosity.test.ts`, `model-free.test.ts`), die
+kostenlose `opencode`-Modelle als Testdaten nutzen, ohne zusätzlichen Schutz: ohne Schlüssel ist keines nutzbar.
+
+**Tests angepasst:** `packages/core/test/plugin/provider-opencode.test.ts`: die drei Tests „… without credentials“
+erwarten keinen `public`-Schlüssel, keinen verfügbaren Anbieter und keine Modelle (umbenannt in „uses no public key
+and hides paid models …“, „hides free models …“, „hides output-only cost models as free …“).
+
+**Konflikt-Hinweise:** Ändert Upstream die Zeile mit `OPENCODE_DISABLE_FREE_MODELS` in `opencode.ts`, wieder
+`const disableFree = true` setzen. Neue Upstream-Tests in `provider-opencode.test.ts`, die den `public`-Schlüssel
+ohne Zugangsdaten erwarten, entsprechend anpassen.
+
+**Prüfen:** `cd packages/core && bun run script/test.ts test/plugin/provider-opencode.test.ts`
+
+---
+
 ## Offene Punkte (noch nicht umgesetzt)
 
-Siehe Tabelle in `CLAUDE.md` – Einträge ohne ✅: Auto-Update-Code, Console/Konto, webfetch im Code,
-Cloud-Provider-Plugins, OAuth/MCP, Free Models/Upsell/Stats, Plugin-Downloads, Sharing. Diese sind derzeit nur
-über Config/Env abgeschaltet (Abschnitt 5), nicht im Code. Die Websuche ist seit Abschnitt 4 im Code gesperrt.
+Siehe Tabelle in `CLAUDE.md` – Einträge ohne ✅: Console/Konto, webfetch im Code, Cloud-Provider-Plugins,
+OAuth/MCP, Upsell/Stats, Plugin-Downloads, Sharing. Diese sind derzeit nur über die Config abgeschaltet
+(Abschnitt 5), nicht im Code. Fest im Code: Websuche (Abschnitt 4), Updates (9), kostenlose Modelle (10).

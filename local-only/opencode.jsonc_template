@@ -57,7 +57,7 @@
       "name": "Organisation LLM",
       "package": "@ai-sdk/openai-compatible",
       // API-Key aus dieser Umgebungsvariable lesen (entfällt, wenn der Server keinen Key verlangt).
-      // Name frei wählbar, muss nur zu opencode-offline.cmd passen.
+      // install.bat setzt ORGANISATION_API_KEY als Windows-Benutzervariable; bei anderem Namen selbst setzen (setx).
       "env": ["ORGANISATION_API_KEY"],
       "settings": { "baseURL": "http://llm.intern:8000/v1" },
       "models": {

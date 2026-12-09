@@ -48,8 +48,8 @@ exists packages/core/test/config/builtin.test.ts
 
 echo "5. Offline-Konfiguration"
 exists LOCAL_ONLY_FORK_README.md
-for f in local-only/opencode.jsonc_template local-only/offline.env local-only/opencode-offline.cmd; do exists "$f"; done
-for flag in OPENCODE_DISABLE_AUTOUPDATE OPENCODE_DISABLE_FREE_MODELS OPENCODE_DISABLE_MODELS_FETCH OPENCODE_MODELS_URL; do
+exists local-only/opencode.jsonc_template
+for flag in OPENCODE_MODELS_URL OPENCODE_MODELS_PATH; do
   if grep -rqF "$flag" packages/*/src 2>/dev/null; then echo "  OK      Flag $flag wird noch ausgewertet"
   else echo "  FEHLT   Flag $flag kommt in packages/*/src nicht mehr vor (umbenannt?)"; fail=1; fi
 done
@@ -60,6 +60,11 @@ check "build.ts kennt OPENCODE_TARGET" packages/cli/script/build.ts 'process.env
 check "build.ts kennt --outdir"        packages/cli/script/build.ts '"--outdir="'
 check "Channel fest local-only"        local-only/build-windows.sh 'CHANNEL=local-only'
 check "install.bat in der ZIP"         local-only/build-windows.sh 'for f in install.bat '
+check "install.bat setzt API-Key"      local-only/install.bat "SetEnvironmentVariable('ORGANISATION_API_KEY'"
+check "install.bat kopiert rg.exe"     local-only/install.bat "'.cache\opencode\bin'"
+check "rg im Cache-bin gesucht"        packages/core/src/ripgrep/binary.ts 'path.join(global.bin, `rg${process.platform === "win32" ? ".exe" : ""}`)'
+check "Global.bin unter cache"         packages/util/src/global.ts 'bin: path.join(cache, "bin"),'
+check "Vorlage liest API-Key-Variable" local-only/opencode.jsonc_template '"env": ["ORGANISATION_API_KEY"]'
 # Platzhalter, die install.bat/install.sh ersetzen
 check "Platzhalter Organisation LLM"   local-only/opencode.jsonc_template '"name": "Organisation LLM"'
 check "Platzhalter model-id"           local-only/opencode.jsonc_template '"model": "organisation/model-id"'
@@ -70,6 +75,15 @@ check "Beispiel gpt-oss-120b"        local-only/opencode.jsonc_template '// "<gp
 check "Platzhalter Model_Url"          local-only/opencode.jsonc_template '"baseURL": "http://llm.intern:8000/v1"'
 check "OPENCODE_CHANNEL wird gelesen"  packages/script/src/index.ts 'if (env.OPENCODE_CHANNEL) return env.OPENCODE_CHANNEL'
 
+echo "9. Update-Prüfung fest aus"
+check "offlineLayer definiert"         packages/cli/src/services/updater.ts 'export const offlineLayer'
+check "CLI nutzt offlineLayer"         packages/cli/src/index.ts 'Effect.provide(Updater.offlineLayer)'
+absent "kein Updater.layer in der CLI" packages/cli/src/index.ts 'Effect.provide(Updater.layer)'
+exists packages/cli/test/updater-offline.test.ts
+
+echo "10. Kostenlose Modelle fest gesperrt"
+check "opencode.ts: disableFree fest"  packages/core/src/plugin/provider/opencode.ts 'const disableFree = true'
+
 echo
 echo "Externe Hosts im Laufzeitcode (mit Tabelle in CLAUDE.md abgleichen):"
 grep -rhoE "https?://[a-zA-Z0-9.-]+" packages/*/src --include='*.ts' --include='*.tsx' 2>/dev/null \
@@ -78,7 +92,8 @@ grep -rhoE "https?://[a-zA-Z0-9.-]+" packages/*/src --include='*.ts' --include='
 if [ "${1:-}" != "--no-tests" ]; then
   echo
   echo "Tests der Fork-Änderungen:"
-  (cd packages/core && bun test test/models.test.ts test/ripgrep.test.ts test/config/builtin.test.ts test/config/config.test.ts) || fail=1
+  (cd packages/core && bun test test/models.test.ts test/ripgrep.test.ts test/config/builtin.test.ts test/config/config.test.ts test/plugin/provider-opencode.test.ts) || fail=1
+  (cd packages/cli && bun test --timeout 30000 test/updater-offline.test.ts) || fail=1
   (cd packages/tui && bun test test/util/parsers-local.test.ts test/cli/tui/group-view.test.tsx) || fail=1
 fi
 
