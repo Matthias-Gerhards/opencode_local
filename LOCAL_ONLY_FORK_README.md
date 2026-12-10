@@ -19,6 +19,8 @@ These changes are built in and cannot be reverted through the config.
 | --- | --- | --- |
 | **Model catalog** | downloads the model list from `models.opencode.ai` | uses the bundled catalog. A custom catalog can be supplied via `OPENCODE_MODELS_PATH` (file) or `OPENCODE_MODELS_URL` (local mirror) |
 | **ripgrep** (file search) | downloads `rg` from GitHub when needed | downloads nothing. `rg` must be installed, otherwise you get a clear error message |
+| **Updates** | checks opencode.ai / Homebrew for new versions and can install them | **always off**: no update check, `opencode upgrade` fails with a message. Update by replacing the program |
+| **Free opencode models** | offers free cloud models of opencode Zen without an account | **always off**: without an account the opencode provider stays disabled |
 | **Syntax highlighting** in the terminal | downloads grammars from GitHub | grammars are bundled. Languages that are not included are shown without colors |
 | **Web search** | the model may search the web (Exa even without an API key) | **always off**. Search queries could carry code from the session to the outside. The lock is compiled in and takes precedence over any config |
 
@@ -32,7 +34,7 @@ name, model name and server URL. Place the result at `~/.config/opencode/opencod
 
 It disables or sets:
 
-- **Updates**: no update check (`"update": "disable"`)
+- **Updates**: no update check (`"update": "disable"`; also built in, see above)
 - **Sharing**: no session links via opencode.ai (`"share": "disabled"`)
 - **Formatters**: no automatic download of prettier & co. from npm (`"formatter": false`)
 - **webfetch**: requests to the internet are denied, only `localhost`/`127.0.0.1` are allowed. If needed, webfetch
@@ -58,32 +60,26 @@ In `opencode.jsonc`:
    identical in all five places marked `[organisation]` (provider key, `"model"`, three `"policies"` entries);
    otherwise the deny-all policy silently removes the provider.
 3. Remove unused local providers (Ollama, LM Studio) from `"policies"` and `"providers"`.
-4. If the server requires an API key, set the environment variable `ORGANISATION_API_KEY`.
+4. If the server requires an API key, set the environment variable `ORGANISATION_API_KEY` permanently for your user
+   (Windows: `install.bat` asks for it; macOS/Linux: e.g. `export` in `~/.zshrc`). It must be set before the
+   background server starts; after a change run `opencode service stop` once.
 
 Note for reasoning models (e.g. Qwen3): if the model produces no tool calls after thinking, the
 `reasoning_effort` hint in the template helps.
 
-### 2. Set environment variables
+No environment variables or start scripts are needed: everything else is built in or comes from the config.
 
-**macOS / Linux:** source [`offline.env`](local-only/offline.env), e.g. in `~/.zshrc`:
-
-```sh
-set -a; source /path/to/local-only/offline.env; set +a
-```
-
-**Windows:** put [`opencode-offline.cmd`](local-only/opencode-offline.cmd) next to `opencode.exe` and `rg.exe` and
-start opencode through it. The script sets the same variables and finds `rg.exe` in the same folder.
-
-### 3. Provide ripgrep
+### 2. Provide ripgrep
 
 - macOS: `brew install ripgrep` (before moving into the offline network) or put `rg` on your `PATH`
 - Linux: package `ripgrep`
-- Windows: `rg.exe` next to `opencode.exe`
+- Windows: `install.bat` copies `rg.exe` to `%USERPROFILE%\.cache\opencode\bin\rg.exe` (opencode also looks
+  there, outside the `PATH`)
 
 ### Windows package
 
 The Windows release (`opencode-windows-x64.zip` on the fork's GitHub releases) contains `opencode.exe`, `rg.exe`,
-`install.bat`, `opencode-offline.cmd`, `opencode.jsonc_template` and [`Readme.md`](local-only/Readme.md) (setup notes).
+`install.bat`, `opencode.jsonc_template` and [`Readme.md`](local-only/Readme.md) (setup notes).
 Build it on macOS or Linux with:
 
 ```sh

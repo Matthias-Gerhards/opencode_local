@@ -137,7 +137,8 @@ Effect.gen(function* () {
   ),
   Effect.annotateLogs({ role: "cli" }),
   Effect.provide(Config.layer),
-  Effect.provide(Updater.layer),
+  // local-only: no update checks or upgrades (see Updater.offlineLayer)
+  Effect.provide(Updater.offlineLayer),
   Effect.provide(
     LayerNode.compile(LayerNode.group([Global.node, AppProcess.node, Npm.node, EffectFlock.node]), {
       replacements: [
